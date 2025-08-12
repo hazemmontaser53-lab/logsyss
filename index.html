@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل خروج الأشخاص</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            direction: rtl;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        input, button, select {
+            padding: 10px;
+            font-size: 16px;
+            margin: 10px 0;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        #status {
+            margin: 10px 0;
+            font-weight: bold;
+            color: red;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>تسجيل خروج الأشخاص</h1>
+
+    <label>ارفع ملف بيانات الموظفين (CSV):</label>
+    <input type="file" id="fileInput" accept=".csv" />
+
+    <div id="status">لم يتم تحميل أي بيانات بعد.</div>
+
+    <input type="text" id="idInput" placeholder="ادخل رقم الـID واضغط Enter" disabled />
+
+    <table id="logTable">
+        <thead>
+            <tr>
+                <th>رقم الـID</th>
+                <th>الاسم</th>
+                <th>وقت الخروج</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <button onclick="downloadCSV()" disabled id="downloadBtn">تحميل بيانات الخروج</button>
+
+    <script>
+        let peopleData = [];
+        const entries = [];
+
+        const fileInput = document.getElementById("fileInput");
+        const idInput = document.getElementById("idInput");
+        const tableBody = document.querySelector("#logTable tbody");
+        const statusDiv = document.getElementById("status");
+        const downloadBtn = document.getElementById("downloadBtn");
+
+        fileInput.addEventListener("change", function () {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const text = e.target.result;
+                parseCSV(text);
+                statusDiv.innerHTML = "✅ تم تحميل بيانات الموظفين.";
+                idInput.disabled = false;
+                downloadBtn.disabled = false;
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+
+        function parseCSV(text) {
+            const lines = text.trim().split('\n');
+            const headers = lines[0].split(',').map(h => h.trim());
+            peopleData = lines.slice(1).map(line => {
+                const parts = line.split(',');
+                return {
+                    id: parts[0].trim(),
+                    name: parts[1] ? parts[1].trim() : ''
+                };
+            });
+        }
+
+        idInput.addEventListener("keydown", function (event) {
+            if (event.key === "Enter") {
+                const inputID = idInput.value.trim();
+                const person = peopleData.find(p => p.id === inputID);
+
+                if (person) {
+                    const alreadyLogged = entries.find(e => e.id === inputID);
+                    if (alreadyLogged) {
+                        alert("تم تسجيل خروج هذا الشخص بالفعل.");
+                        idInput.value = "";
+                        return;
+                    }
+
+                    const now = new Date();
+                    const time = now.toLocaleTimeString('ar-EG');
+
+                    entries.push({ id: person.id, name: person.name, time });
+
+                    const row = document.createElement("tr");
+                    row.innerHTML = `<td>${person.id}</td><td>${person.name}</td><td>${time}</td>`;
+                    tableBody.appendChild(row);
+
+                    idInput.value = "";
+                    statusDiv.innerHTML = `✅ تم تسجيل خروج: ${person.name}`;
+                } else {
+                    statusDiv.innerHTML = "🚫 هذا الرقم غير موجود في البيانات.";
+                }
+            }
+        });
+
+        function downloadCSV() {
+            let csvContent = "id,الاسم,وقت الخروج\n";
+            entries.forEach(entry => {
+                csvContent += `${entry.id},${entry.name},${entry.time}\n`;
+            });
+
+            // إضافة BOM لحل مشكلة التشفير في Excel
+            const bom = "\uFEFF";
+            const blob = new Blob([bom + csvContent], { type: "text/csv;charset=utf-8;" });
+
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "بيانات_الخروج.csv";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+
+</body>
+</html>
